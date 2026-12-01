@@ -14,7 +14,7 @@
   },
   "engines": { "node": ">=22" },
   "devDependencies": {
-    "@playwright/test": "1.64.1",
-    "wrangler": "4.155.0"
+    "@playwright/test": "1.65.1",
+    "wrangler": "4.169.0"
   }
 }
