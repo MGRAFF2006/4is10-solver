@@ -12,14 +12,18 @@
   addEventListener("hashchange", remember);
 }
 
-// If the solver script or one of its modules cannot load, the controls stay inert;
-// say so instead of "Loading…" forever. Script errors do not bubble, so listen while capturing.
+// If the solver script or one of its modules cannot load or start, the controls stay inert;
+// say so instead of "Loading…" forever. A failed download is reported on the script element
+// and does not bubble, so listen while capturing; a script that breaks reports on the window.
 // Once startup has enabled the controls, a script error no longer means the solver is missing.
 addEventListener("error", event => {
-  if (!(event.target instanceof HTMLScriptElement)) return;
+  if (event.target !== window && !(event.target instanceof HTMLScriptElement)) return;
   if (!document.querySelector(".puzzle-inputs[inert]")) return;
   const status = document.querySelector("#result-status");
   if (status) status.textContent = "Couldn’t load";
   const expression = document.querySelector("#expression");
   if (expression) expression.textContent = "The solver didn’t load. Check your connection and reload the page.";
+  // An in-page link may have replaced the shared puzzle; put it back so reloading opens it.
+  const fragment = document.documentElement.dataset.puzzleFragment;
+  if (fragment) history.replaceState(null, "", fragment);
 }, true);
