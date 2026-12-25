@@ -146,6 +146,8 @@ test("lists each distinct solution once", () => {
   assert.deepEqual(allSolutions([0, 2, 5, 9], ["+", "-", "*"]), ["0 × 9 + 2 × 5", "(0 × 9 + 2) × 5", "(0 × 9 + 5) × 2"]);
   // "(5 + 5) ÷ (2 − 1)" is "(2 − 1) × (5 + 5)".
   assert.equal(allSolutions([1, 2, 5, 5]).filter(expression => expression.includes("(5 + 5)")).length, 1);
+  // Counted independently: a list that misses one of several solutions must fail.
+  assert.equal(allSolutions([1, 3, 4, 9]).length, 22);
   assert.deepEqual(allSolutions([1, 1, 1, 1]), []);
   assert.deepEqual(allSolutions([5, 5, 5, 5], []), []);
   assert.throws(() => allSolutions([1, 2, 3]), TypeError);

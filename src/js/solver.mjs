@@ -112,9 +112,6 @@ function* groupedResults(digits, operators) {
   }
 }
 
-/** Search every digit order and binary grouping, using exact integer fractions.
- * Prefers the closest result, then the fewest parentheses. `firstStep` is the first
- * operation to work out, such as "1 ÷ 5" for "8 ÷ (1 − 1 ÷ 5)", for hints. */
 function validate(digits, operators) {
   if (!Array.isArray(digits) || digits.length !== 4 ||
       Array.from(digits).some(digit => !Number.isInteger(digit) || digit < 0 || digit > 9)) {
@@ -127,6 +124,9 @@ function validate(digits, operators) {
   return [...new Set(operators)];
 }
 
+/** Search every digit order and binary grouping, using exact integer fractions.
+ * Prefers the closest result, then the fewest parentheses. `firstStep` is the first
+ * operation to work out, such as "1 ÷ 5" for "8 ÷ (1 − 1 ÷ 5)", for hints. */
 export function solve(digits, operators = ["+", "-", "*", "/"], parentheses = true) {
   operators = validate(digits, operators);
   if (operators.length === 0) return null;

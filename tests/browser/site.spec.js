@@ -356,6 +356,59 @@ test("a solver that fails to load says so", async ({ page }) => {
   await expect(page.locator(".puzzle-inputs")).toHaveAttribute("inert", "");
 });
 
+// Chromium reports these on the window, not on the script element.
+for (const [problem, body] of [
+  ["has a syntax error", "export const ="],
+  ["misses an export", "export const solve = null;"],
+  ["throws while starting", 'export const solve = null, allSolutions = null; throw new Error("broken");'],
+]) {
+  test(`a solver that ${problem} says so`, async ({ page }) => {
+    await page.route("**/src/js/solver.mjs", route => route.fulfill({ contentType: "text/javascript", body }));
+    await page.goto("/");
+    await expect(page.locator("#result-status")).toHaveText("Couldn’t load");
+    await expect(page.locator(".puzzle-inputs")).toHaveAttribute("inert", "");
+  });
+}
+
+test("reloading after a failed load reopens the shared puzzle", async ({ page }) => {
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route("**/src/js/solver.mjs", async route => { await held; await route.abort(); });
+  await page.goto("/#digits=1158&ops=asmd&parens=on&mode=puzzle", { waitUntil: "commit" });
+  await page.getByRole("link", { name: "The rules" }).click();
+  await expect(page).toHaveURL(/#how-it-works$/);
+  release();
+  await expect(page.locator("#result-status")).toHaveText("Couldn’t load");
+  await page.unroute("**/src/js/solver.mjs");
+  await page.reload();
+  await expect(page.locator("#result-status")).toHaveText("Your turn");
+  await expect(page.locator("#expression")).toHaveText("Make 10 with 1, 1, 5 and 8.");
+});
+
+test("Shuffle only hides puzzles that can make ten", async ({ page }) => {
+  await page.goto("/#digits=5555&ops=asmd&parens=on");
+  // Every shuffle draws 1111, which cannot make ten, and then 1234.
+  await page.evaluate(() => {
+    let draws = [];
+    Math.random = () => {
+      if (!draws.length) draws = [1, 1, 1, 1, 1, 2, 3, 4];
+      return draws.shift() / 10 + 0.05;
+    };
+    window.resetDraws = () => { draws = []; };
+  });
+  const shuffle = page.getByRole("button", { name: "Shuffle" });
+  await shuffle.click();
+  await expect(page.locator("#result-status")).toHaveText("Closest result");
+  await page.evaluate(() => window.resetDraws());
+  await page.getByRole("checkbox", { name: "Hide the answer until I ask" }).check();
+  await shuffle.click();
+  await expect(page.locator("#expression")).toHaveText("Make 10 with 1, 2, 3 and 4.");
+  // Subtraction without parentheses never makes ten: Shuffle must still finish.
+  for (const name of ["addition", "multiplication", "division", "parentheses"]) await page.getByLabel(`Allow ${name}`).uncheck();
+  await shuffle.click();
+  await expect(page.locator("#result-status")).toHaveText("Your turn");
+});
+
 test("a later script error does not replace a working result", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("#result-status")).toHaveText("Exact match");
