@@ -4,7 +4,7 @@ Four digits. One perfect ten. A small arithmetic puzzle solver with a responsive
 
 **[Open the live site](https://4is10-solver.graff-mathis.workers.dev)** · [Source](https://github.com/MGRAFF2006/4is10-solver)
 
-Choose four digits from 0 to 9, allow the operations you want, and make ten. Drag a digit up or down, use its buttons or keyboard arrows, or type directly. The address keeps the current puzzle, for example `#digits=1158&ops=asmd&parens=on` (operations: **a**dd, **s**ubtract, **m**ultiply, **d**ivide), so **Copy link** or the address bar shares it. Tick **Hide the answer until I ask** to solve it yourself: ask for a hint (the first operation to work out) or reveal the answer. Shared links keep this setting (`&mode=puzzle`). Once the answer is shown, **Show all solutions** lists every distinct way to make ten. The fragment never reaches the server. All calculations happen in your browser; there are no runtime dependencies, external fonts, analytics, or backend calls.
+Choose four digits from 0 to 9, allow the operations you want, and make ten. Drag a digit up or down, use its buttons or keyboard arrows, or type directly. The address keeps the current puzzle, for example `#digits=1158&ops=asmd&parens=on` (operations: **a**dd, **s**ubtract, **m**ultiply, **d**ivide), so **Copy link** or the address bar shares it. Tick **Hide the answer until I ask** to solve it yourself: ask for a hint (the first operation to work out) or reveal the answer. **Shuffle** then looks for digits that can make ten. Shared links keep this setting (`&mode=puzzle`). Once the answer is shown, **Show all solutions** lists every distinct way to make ten. The fragment never reaches the server. All calculations happen in your browser; there are no runtime dependencies, external fonts, analytics, or backend calls.
 
 ## Run
 
@@ -68,6 +68,8 @@ To check an existing deployment:
 ```sh
 SITE_URL=https://4is10-solver.graff-mathis.workers.dev npm run test:browser
 ```
+
+Cloudflare Pages is also connected to this repository. Every push to `main` publishes to <https://4is10-solver.pages.dev>, and every other branch gets a preview at `https://<branch>.4is10-solver.pages.dev`. The Workers address above changes only with `npm run deploy` or the manual workflow below, so it can be older.
 
 ## GitHub workflows
 
