@@ -2,6 +2,7 @@
 // address fragment, possibly before index.js has started, so keep the latest shared
 // puzzle fragment seen until then. The keys match applyHash() in index.js.
 {
+  document.documentElement.dataset.opening = "";
   const remember = fragment => {
     const params = new URLSearchParams(fragment.slice(1));
     if (["digits", "ops", "parens", "mode"].some(key => params.has(key))) {

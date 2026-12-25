@@ -174,6 +174,26 @@ function setDigit(input, value) {
   input.value = String(((value % 10) + 10) % 10);
 }
 
+/** Four random digits. A hidden puzzle asks the visitor to make ten, so it gets digits that
+ * can, unless none can with these settings. */
+function randomDigits() {
+  const start = Math.floor(Math.random() * 10000);
+  const digitsOf = number => [...String(number).padStart(4, "0")].map(Number);
+  if (!hideBox.checked) return digitsOf(start);
+  const [, ...rules] = currentPuzzle();
+  const tried = new Set();
+  // Steps of a prime visit every number once, in a scattered order. Order does not matter to
+  // the solver, so at most 715 of them need solving.
+  for (let i = 0; i < 10000; i++) {
+    const digits = digitsOf((start + i * 7919) % 10000);
+    const key = [...digits].sort().join("");
+    if (tried.has(key)) continue;
+    tried.add(key);
+    if (solve(digits, ...rules)?.exact) return digits;
+  }
+  return digitsOf(start);
+}
+
 inputs.forEach(input => {
   const card = input.closest(".digit-card");
   card.querySelectorAll(".digit-step").forEach(button => {
@@ -240,11 +260,8 @@ form.querySelectorAll('input[type="checkbox"]').forEach(input => {
 // Save the mode right away: an address copied in the next 600 ms must not reveal the answer.
 hideBox.addEventListener("change", saveHash);
 document.querySelector("#randomize").addEventListener("click", () => {
-  // A hidden puzzle asks the visitor to make ten, so look for digits that can. Some settings
-  // allow few or no tens, so stop after a while and keep the last digits.
-  let tries = hideBox.checked ? 100 : 1;
-  do inputs.forEach(input => setDigit(input, Math.floor(Math.random() * 10)));
-  while (--tries && !solve(...currentPuzzle())?.exact);
+  const digits = randomDigits();
+  inputs.forEach((input, index) => setDigit(input, digits[index]));
   changed();
 });
 let copyReset;
@@ -282,15 +299,20 @@ solutionsBox.addEventListener("toggle", () => {
 });
 // The address may have been saved again before this event arrives, so read the event's own URL.
 addEventListener("hashchange", event => {
-  if (applyHash(new URL(event.newURL).hash)) changed();
-  // In-page links such as #solver have already scrolled; keep the puzzle in the address.
-  else if (sharedHash) history.replaceState(null, "", sharedHash);
+  const opened = applyHash(new URL(event.newURL).hash);
+  // Show the current puzzle and mode in the address at once. In-page links such as #solver
+  // have already scrolled.
+  if (sharedHash) history.replaceState(null, "", sharedHash);
+  if (opened) changed();
 });
 // The first result is visible on load; announce only changes the visitor makes.
 // If an in-page link replaced a shared puzzle while the page was loading, use the
 // latest puzzle fragment seen before startup (see opening.js) and put it back.
 if (!applyHash() && applyHash(document.documentElement.dataset.puzzleFragment ?? "")) {
   history.replaceState(null, "", sharedHash);
+} else if (!("opening" in document.documentElement.dataset) && location.hash) {
+  // Without opening.js, an in-page link may have replaced a puzzle that was meant to stay hidden.
+  hideBox.checked ||= !sharedHash;
 }
 const openingHash = puzzleHash();
 showSolution();

@@ -69,7 +69,7 @@ To check an existing deployment:
 SITE_URL=https://4is10-solver.graff-mathis.workers.dev npm run test:browser
 ```
 
-Cloudflare Pages is also connected to this repository. Every push to `main` publishes to <https://4is10-solver.pages.dev>, and every other branch gets a preview at `https://<branch>.4is10-solver.pages.dev`. The Workers address above changes only with `npm run deploy` or the manual workflow below, so it can be older.
+Cloudflare Pages is also connected to this repository. Every push to `main` publishes to <https://4is10-solver.pages.dev>, and every other branch gets a preview, linked from its pull request. The Workers address above changes only with `npm run deploy` or the manual workflow below, so it can be older.
 
 ## GitHub workflows
 
