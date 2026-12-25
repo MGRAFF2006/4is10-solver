@@ -7,6 +7,7 @@
   <meta name="theme-color" content="#0a0a0a">
   <link rel="icon" type="image/svg+xml" href="src/favicon/icon.svg">
   <link rel="stylesheet" href="src/css/index.css">
+  <script src="src/js/opening.js"></script>
   <script type="module" src="src/js/index.js"></script>
   <title>4=10 — Make it add up.</title>
 </head>
@@ -23,9 +24,9 @@
         <div class="intro-aside"><span class="edition">THE FOUR-NUMBER PUZZLE / 01</span><p>Four digits. One perfect ten.<br>Choose your numbers. We’ll find<br class="desktop-break"> the way to get there.</p><a class="text-link" href="#solver">Let’s solve it <span aria-hidden="true">↓</span></a></div>
       </section>
       <form id="solver" class="solver" aria-labelledby="solver-heading">
-        <div class="panel-heading"><h2 id="solver-heading"><span class="section-number">01 /</span> Your four digits</h2><div class="panel-actions"><button type="button" id="copy-link" class="text-button">Copy link</button><button type="button" id="randomize" class="text-button">Shuffle <span aria-hidden="true">↗</span></button></div></div>
+        <div class="panel-heading"><h2 id="solver-heading"><span class="section-number">01 /</span> Your four digits</h2><div class="panel-actions" inert><button type="button" id="copy-link" class="text-button">Copy link</button><button type="button" id="randomize" class="text-button">Shuffle <span aria-hidden="true">↗</span></button></div></div>
         <div class="puzzle-layout">
-          <div class="puzzle-inputs">
+          <div class="puzzle-inputs" inert>
             <div id="digits" class="digits">
               <div class="digit-card">
                 <button type="button" class="digit-step" data-step="1" aria-label="Increase first digit"><span aria-hidden="true">↑</span></button>
@@ -56,11 +57,14 @@
               <label class="operator"><input type="checkbox" name="operator" value="/" checked aria-label="Allow division"><span aria-hidden="true">÷</span></label>
               <label class="operator parentheses"><input type="checkbox" id="parentheses" checked aria-label="Allow parentheses"><span aria-hidden="true">( )</span></label>
             </div></fieldset>
+            <label class="hide-answer"><input type="checkbox" id="hide-answer"><span>Hide the answer until I ask</span></label>
             <button type="submit" class="solve-button">Find a solution <span aria-hidden="true">↗</span></button>
           </div>
           <section class="result-panel" aria-labelledby="result-heading">
-            <div class="result-topline"><h2 id="result-heading">The result</h2><span id="result-status" class="result-status">Ready to solve</span></div>
-            <div class="result-body"><span class="result-mark" aria-hidden="true">=</span><p id="expression" class="expression">Your equation goes here.</p><p id="answer" class="answer">?<span class="answer-dot">.</span></p></div>
+            <div class="result-topline"><h2 id="result-heading">The result</h2><span id="result-status" class="result-status">Loading…</span></div>
+            <div class="result-body"><span class="result-mark" aria-hidden="true">=</span><p id="expression" class="expression">If this takes long, reload the page.</p><p id="answer" class="answer">?<span class="answer-dot">.</span></p></div>
+            <div id="puzzle-actions" class="puzzle-actions" hidden><button type="button" id="hint" class="text-button">Show a hint</button><button type="button" id="reveal" class="text-button">Reveal the answer</button></div>
+            <details id="all-solutions" class="all-solutions" hidden><summary>Show all solutions</summary><ol></ol><p class="hint">Reordering or regrouping the terms of a sum or the factors of a product doesn’t count as a new solution.</p></details>
             <p id="result-note" class="result-note">All four digits. Every one used exactly once.</p>
             <p id="announcement" class="sr-only" role="status"></p>
           </section>

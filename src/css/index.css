@@ -50,11 +50,11 @@ h1 > span { color: var(--muted); }
 .puzzle-layout { display: grid; grid-template-columns: 1.2fr 1fr; }
 .puzzle-inputs { min-width: 0; padding: 32px; }
 .digits { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.digit-card { position: relative; display: flex; flex-direction: column; align-items: center; background: var(--white); color: #111; border-radius: 3px; padding: 8px 0 20px; touch-action: pan-x; }
+.digit-card { position: relative; display: flex; flex-direction: column; align-items: center; background: var(--white); color: #111; border-radius: 3px; padding: 8px 0 20px; }
 .digit-step { border: 0; background: transparent; color: #666; width: 100%; padding: 4px 0; font-size: 17px; line-height: 1; min-height: 26px; }
 .digit-step:hover { color: #000; }
 .digit-step:focus-visible, .digit-input:focus-visible { outline-color: #111; outline-offset: -4px; }
-.digit-input { width: 100%; min-width: 0; padding: 8px 0; font-size: clamp(48px, 6vw, 76px); font-weight: 600; line-height: 1.05; letter-spacing: -.06em; text-align: center; border: none; border-radius: 0; background: transparent; color: #111; cursor: grab; caret-color: #111; }
+.digit-input { width: 100%; min-width: 0; padding: 8px 0; font-size: clamp(48px, 6vw, 76px); font-weight: 600; line-height: 1.05; letter-spacing: -.06em; text-align: center; border: none; border-radius: 0; background: transparent; color: #111; cursor: grab; caret-color: #111; touch-action: pan-x; }
 .digit-input::selection { color: var(--white); background: #111; }
 .digit-card.dragging, .digit-card.dragging input { cursor: grabbing; user-select: none; }
 .digit-index { position: absolute; bottom: 6px; font-family: monospace; font-size: 8px; color: #888; }
@@ -70,6 +70,18 @@ h1 > span { color: var(--muted); }
 .operator input:focus-visible + span { outline: 2px solid var(--white); outline-offset: 4px; }
 .parentheses { margin-left: 10px; }
 .parentheses > span { font-size: 20px; }
+.hide-answer { display: flex; align-items: center; gap: 12px; width: fit-content; margin: -6px 0 24px; font-size: 12px; color: var(--muted); cursor: pointer; }
+.hide-answer input { appearance: none; display: grid; place-content: center; flex-shrink: 0; width: 18px; height: 18px; margin: 0; border: 1px solid #666; border-radius: 2px; cursor: pointer; }
+.hide-answer:hover input { border-color: var(--white); }
+.hide-answer input:checked { background: var(--white); border-color: var(--white); }
+.hide-answer input:checked::after { content: ""; width: 9px; height: 5px; border: solid #111; border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); }
+.puzzle-actions { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 18px; }
+.puzzle-actions[hidden] { display: none; }
+.all-solutions { margin-bottom: 18px; font-size: 12px; }
+.all-solutions summary { width: fit-content; cursor: pointer; }
+.all-solutions summary:focus-visible { outline: 2px solid var(--white); outline-offset: 5px; }
+.all-solutions ol { columns: 2; column-gap: 24px; margin: 14px 0 0; padding-left: 2.2em; font-family: monospace; font-size: 13px; line-height: 1.8; }
+.all-solutions li::marker { color: var(--muted); }
 .solve-button { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px; background: var(--white); color: #111; border: 1px solid var(--white); font-size: 14px; font-weight: 600; border-radius: 2px; transition: background .15s; }
 .solve-button:hover { background: #ccc; }
 .solve-button span { font-size: 21px; line-height: 1; }
@@ -113,6 +125,9 @@ h1 > span { color: var(--muted); }
   .digit-input { font-size: 56px; }
   .rules { gap: 32px; }
 }
+@media (any-pointer: coarse), (max-width: 640px) {
+  .digit-step { min-height: 44px; }
+}
 @media (max-width: 640px) {
   .page { width: calc(100% - 32px); }
   .site-header { padding: 22px 0; }
@@ -136,10 +151,12 @@ h1 > span { color: var(--muted); }
   .expression { margin-top: 14px; font-size: 21px; }
   .answer { font-size: 88px; }
   .result-panel[data-state="closest"] .answer { font-size: 48px; }
+  .all-solutions ol { columns: 1; }
   .rules { grid-template-columns: 1fr; gap: 32px; padding: 48px 4px; }
   .rules-heading .eyebrow { font-size: 9px; }
   .rules-heading h2 { font-size: 28px; }
   .site-footer { flex-wrap: wrap; gap: 12px; padding: 22px 0; }
   .site-footer p:nth-child(2) { order: 3; width: 100%; }
 }
+@media (forced-colors: active) { .hide-answer input { appearance: auto; } .hide-answer input:checked::after { content: none; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }

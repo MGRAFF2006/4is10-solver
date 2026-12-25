@@ -1,5 +1,23 @@
 import { test, expect } from "@playwright/test";
 
+// What assistive technology gets: Chromium's accessibility tree, which leaves out inert content.
+// (Playwright's role locators and ARIA snapshots still include inert elements.)
+async function accessibleNames(page) {
+  const session = await page.context().newCDPSession(page);
+  await session.send("Accessibility.enable");
+  const { nodes } = await session.send("Accessibility.getFullAXTree");
+  await session.detach();
+  return nodes.filter(node => !node.ignored && node.name?.value).map(node => `${node.role.value}: ${node.name.value.trim()}`);
+}
+
+async function swipeUp(page, x, y, distance) {
+  const session = await page.context().newCDPSession(page);
+  await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - distance }] });
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await session.detach();
+}
+
 test("loads locally without errors or third-party requests", async ({ page, baseURL }) => {
   const errors = [];
   const external = [];
@@ -46,10 +64,7 @@ test("digits support arrow buttons, keyboard input, and mouse or touch dragging"
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   if (isMobile) {
-    const session = await page.context().newCDPSession(page);
-    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
-    await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - 56 }] });
-    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await swipeUp(page, x, y, 56);
   } else {
     await page.mouse.move(x, y);
     await page.mouse.down();
@@ -59,6 +74,29 @@ test("digits support arrow buttons, keyboard input, and mouse or touch dragging"
   await expect(digit).toHaveValue("7");
   await page.getByRole("button", { name: "Shuffle" }).click();
   for (const input of await page.locator(".digit-input").all()) await expect(input).toHaveValue(/^[0-9]$/);
+});
+
+test("digit arrows have large tap targets and let the page scroll", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Requires a touchscreen");
+  await page.goto("/");
+  const digit = page.locator("#digit-1");
+  const increase = page.getByRole("button", { name: "Increase first digit" });
+  const decrease = page.getByRole("button", { name: "Decrease first digit" });
+  await increase.tap();
+  await expect(digit).toHaveValue("6");
+  await decrease.tap();
+  await expect(digit).toHaveValue("5");
+
+  const box = await increase.boundingBox();
+  const before = await page.evaluate(() => scrollY);
+  await swipeUp(page, box.x + box.width / 2, box.y + box.height / 2, 100);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before);
+  await expect(digit).toHaveValue("5");
+  for (const arrow of [increase, decrease]) {
+    const target = await arrow.boundingBox();
+    expect(target.width).toBeGreaterThanOrEqual(44);
+    expect(target.height).toBeGreaterThanOrEqual(44);
+  }
 });
 
 test("Cloudflare serves security headers and hides repository files", async ({ request }) => {
@@ -178,4 +216,297 @@ test("Copy link copies the current puzzle and its feedback is not overwritten", 
   await expect(status).toHaveText("Choose four digits from 0 to 9 before copying a link.");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(copied);
   await expect(page).toHaveURL(copied);
+});
+
+test("puzzle mode hides the answer until a hint or reveal is asked for", async ({ page }) => {
+  await page.goto("/");
+  const status = page.locator("#result-status");
+  const expression = page.locator("#expression");
+  await page.getByRole("checkbox", { name: "Hide the answer until I ask" }).check();
+  await expect(status).toHaveText("Your turn");
+  await expect(expression).toHaveText("Make 10 with 5, 5, 5 and 5.");
+  await expect(page.locator("#answer")).toHaveText("?");
+  await expect(page.locator(".result-panel")).not.toContainText("5 + 5 + 5 − 5");
+  await expect(page.getByRole("status")).toHaveText("Your turn. Make 10 with 5, 5, 5 and 5.");
+  await expect(page).toHaveURL(/#digits=5555&ops=asmd&parens=on&mode=puzzle$/);
+
+  await page.getByRole("button", { name: "Show a hint" }).click();
+  await expect(status).toHaveText("Hint");
+  await expect(expression).toHaveText("Start with 5 + 5.");
+  await expect(page.getByRole("button", { name: "Show a hint" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Reveal the answer" })).toBeFocused();
+  await expect(page.getByRole("status")).toHaveText("Hint: Start with 5 plus 5.");
+
+  await page.getByRole("button", { name: "Reveal the answer" }).click();
+  await expect(status).toHaveText("Exact match");
+  await expect(expression).toHaveText("5 + 5 + 5 − 5");
+  await page.getByRole("button", { name: "Hide the answer" }).click();
+  await expect(status).toHaveText("Hint");
+
+  // A new puzzle starts hidden again, without the earlier hint; "Find a solution" reveals it.
+  await page.locator("#digit-1").press("ArrowDown");
+  await expect(status).toHaveText("Your turn");
+  await expect(page.getByRole("button", { name: "Show a hint" })).toBeVisible();
+  await page.getByRole("button", { name: "Find a solution" }).click();
+  await expect(status).toHaveText("Exact match");
+
+  await page.getByRole("checkbox", { name: "Hide the answer until I ask" }).uncheck();
+  await expect(page.locator("#puzzle-actions")).toBeHidden();
+  await expect(page).toHaveURL(/#digits=4555&ops=asmd&parens=on$/);
+});
+
+test("a shared puzzle-mode link opens hidden, also when ten is out of reach", async ({ page }) => {
+  await page.goto("/#digits=1111&ops=asmd&parens=on&mode=puzzle");
+  await expect(page.getByRole("checkbox", { name: "Hide the answer until I ask" })).toBeChecked();
+  await expect(page.locator("#result-status")).toHaveText("Your turn");
+  await page.getByRole("button", { name: "Show a hint" }).click();
+  await expect(page.locator("#expression")).toHaveText("Ten isn’t reachable with these settings. Get as close as you can.");
+  await page.getByRole("button", { name: "Reveal the answer" }).click();
+  await expect(page.locator("#result-status")).toHaveText("Closest result");
+  await expect(page.locator("#answer")).toHaveText("4");
+});
+
+test("puzzle mode protects the answer immediately, before changes settle", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-01-01T08:00:00") });
+  await page.goto("/#digits=1158&ops=asmd&parens=on");
+  await page.clock.pauseAt(new Date("2026-01-01T09:00:00"));
+  const status = page.getByRole("status");
+
+  // Turning the mode on puts it in the address at once, and it stays there while a digit is missing.
+  await page.getByRole("checkbox", { name: "Hide the answer until I ask" }).check();
+  await expect(page).toHaveURL(/#digits=1158&ops=asmd&parens=on&mode=puzzle$/);
+  await page.locator("#digit-1").fill("");
+  await page.clock.runFor(1000);
+  await expect(page).toHaveURL(/#digits=1158&ops=asmd&parens=on&mode=puzzle$/);
+  await page.locator("#digit-1").fill("1");
+
+  // Hiding a revealed answer clears its spoken summary at once.
+  await page.getByRole("button", { name: "Reveal the answer" }).click();
+  await page.clock.runFor(600);
+  await expect(status).toContainText("equals 10");
+  await page.getByRole("button", { name: "Hide the answer" }).click();
+  await expect(status).toHaveText("");
+  await page.clock.runFor(600);
+  await expect(status).toHaveText("Your turn. Make 10 with 1, 1, 5 and 8.");
+
+  // Copy feedback is not an answer, so asking for a hint leaves it until the hint arrives.
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect(status).toHaveText(/^(Link to this puzzle copied|Copying failed)/);
+  await page.getByRole("button", { name: "Show a hint" }).click();
+  await expect(status).toHaveText(/^(Link to this puzzle copied|Copying failed)/);
+  await page.clock.runFor(600);
+  await expect(status).toHaveText("Hint: Start with 1 divided by 5.");
+
+  // An invalid edit after revealing clears the spoken answer at once.
+  await page.getByRole("button", { name: "Reveal the answer" }).click();
+  await page.clock.runFor(600);
+  await expect(status).toContainText("equals 10");
+  await page.locator("#digit-2").fill("");
+  await expect(status).toHaveText("");
+});
+
+test("on a fresh page, puzzle mode reaches the address even while a digit is missing", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#digit-1").fill("");
+  await page.getByRole("checkbox", { name: "Hide the answer until I ask" }).check();
+  await expect(page).toHaveURL(/#digits=5555&ops=asmd&parens=on&mode=puzzle$/);
+});
+
+// The second case replaces the opening puzzle in the same tab before following the links.
+for (const [opening, replacement] of [["#digits=1158&ops=asmd&parens=on&mode=puzzle", null],
+  ["#digits=2468&ops=asmd&parens=on", "digits=1158&ops=asmd&parens=on&mode=puzzle"]]) {
+  test(`the puzzle cannot be changed or lost before the script is ready (${replacement ? "replaced" : "opened"})`, async ({ page }) => {
+    let release;
+    const held = new Promise(resolve => { release = resolve; });
+    await page.route("**/src/js/solver.mjs", async route => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(`/${opening}`, { waitUntil: "commit" });
+    const controls = page.locator(".puzzle-inputs");
+    await expect(controls).toHaveAttribute("inert", "");
+    // Screen readers can read why the controls are idle; Copy link and Shuffle are not offered yet.
+    await expect(page.locator("#result-status")).toHaveText("Loading…");
+    await expect.poll(() => accessibleNames(page)).toContain("StaticText: LOADING…");
+    expect((await accessibleNames(page)).filter(name => /^button: (Copy link|Shuffle)/.test(name))).toEqual([]);
+    await expect(page.locator("#hide-answer").click({ timeout: 1000 })).rejects.toThrow();
+    if (replacement) await page.evaluate(hash => { location.hash = hash; }, replacement);
+    // In-page links scroll while the solver is still loading, but the address keeps the puzzle.
+    await page.locator(".skip-link").focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("link", { name: "The rules" }).click();
+    await expect(page.locator("#how-it-works")).toBeInViewport();
+    await expect(page).toHaveURL(/#digits=1158&ops=asmd&parens=on&mode=puzzle$/);
+    release();
+    await expect(controls).not.toHaveAttribute("inert");
+    // Chromium updates its accessibility tree asynchronously.
+    await expect.poll(() => accessibleNames(page)).toEqual(expect.arrayContaining(["button: Copy link", "button: Shuffle"]));
+    await expect(page.locator("#hide-answer")).toBeChecked();
+    await expect(page.locator("#digit-4")).toHaveValue("8");
+    await expect(page.locator("#result-status")).toHaveText("Your turn");
+    await expect(page).toHaveURL(/#digits=1158&ops=asmd&parens=on&mode=puzzle$/);
+  });
+}
+
+test("a puzzle link is not lost when the address changes again right away", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#result-status")).toHaveText("Exact match");
+  // Saving the previous puzzle can land between following a link and its hashchange event.
+  await page.evaluate(() => {
+    location.hash = "digits=1158&ops=asmd&parens=on&mode=puzzle";
+    history.replaceState(null, "", "#digits=5555&ops=asmd&parens=on");
+    // Once the answer is hidden, the address must already say so, not only after it settles.
+    addEventListener("hashchange", () => { window.addressAfterLink = location.hash; });
+  });
+  await expect(page.locator("#expression")).toHaveText("Make 10 with 1, 1, 5 and 8.");
+  expect(await page.evaluate(() => window.addressAfterLink)).toBe("#digits=1158&ops=asmd&parens=on&mode=puzzle");
+});
+
+test("a solver that fails to load says so", async ({ page }) => {
+  await page.route("**/src/js/solver.mjs", route => route.abort());
+  await page.goto("/");
+  await expect(page.locator("#result-status")).toHaveText("Couldn’t load");
+  await expect(page.locator("#expression")).toHaveText("The solver didn’t load. Check your connection and reload the page.");
+  await expect.poll(() => accessibleNames(page)).toContain("StaticText: The solver didn’t load. Check your connection and reload the page.");
+  await expect(page.locator(".puzzle-inputs")).toHaveAttribute("inert", "");
+});
+
+// Chromium reports these on the window, not on the script element.
+for (const [problem, body] of [
+  ["has a syntax error", "export const ="],
+  ["misses an export", "export const solve = null;"],
+  ["throws while starting", 'export const solve = null, allSolutions = null; throw new Error("broken");'],
+]) {
+  test(`a solver that ${problem} says so`, async ({ page }) => {
+    await page.route("**/src/js/solver.mjs", route => route.fulfill({ contentType: "text/javascript", body }));
+    await page.goto("/");
+    await expect(page.locator("#result-status")).toHaveText("Couldn’t load");
+    await expect(page.locator(".puzzle-inputs")).toHaveAttribute("inert", "");
+  });
+}
+
+test("reloading after a failed load reopens the shared puzzle", async ({ page }) => {
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route("**/src/js/solver.mjs", async route => { await held; await route.abort(); });
+  const puzzle = /#digits=1158&ops=asmd&parens=on&mode=puzzle$/;
+  await page.goto("/#digits=1158&ops=asmd&parens=on&mode=puzzle", { waitUntil: "commit" });
+  // In-page links must not cost the puzzle, neither while loading nor after the failure.
+  await page.getByRole("link", { name: "The rules" }).click();
+  await expect(page.locator("#how-it-works")).toBeInViewport();
+  await expect(page).toHaveURL(puzzle);
+  release();
+  await expect(page.locator("#result-status")).toHaveText("Couldn’t load");
+  await page.getByRole("link", { name: /Let’s solve it/ }).click();
+  await expect(page).toHaveURL(puzzle);
+  await page.unroute("**/src/js/solver.mjs");
+  await page.reload();
+  await expect(page.locator("#result-status")).toHaveText("Your turn");
+  await expect(page.locator("#expression")).toHaveText("Make 10 with 1, 1, 5 and 8.");
+});
+
+test("Shuffle only hides puzzles that can make ten", async ({ page }) => {
+  await page.goto("/#digits=5555&ops=asmd&parens=on");
+  // Every shuffle starts at 1111, which cannot make ten.
+  await page.evaluate(() => { Math.random = () => 0.11115; });
+  const shuffle = page.getByRole("button", { name: "Shuffle" });
+  const hint = page.getByRole("button", { name: "Show a hint" });
+  await shuffle.click();
+  await expect(page.locator("#result-status")).toHaveText("Closest result");
+  await page.getByRole("checkbox", { name: "Hide the answer until I ask" }).check();
+  await shuffle.click();
+  await hint.click();
+  await expect(page.locator("#expression")).toContainText("Start with");
+  // Multiplication alone makes ten only from 1, 1, 2 and 5.
+  for (const name of ["addition", "subtraction", "division"]) await page.getByLabel(`Allow ${name}`).uncheck();
+  await shuffle.click();
+  await hint.click();
+  await expect(page.locator("#expression")).toContainText("Start with");
+  // Subtraction without parentheses never makes ten: Shuffle must still finish.
+  await page.getByLabel("Allow subtraction").check();
+  for (const name of ["multiplication", "parentheses"]) await page.getByLabel(`Allow ${name}`).uncheck();
+  await shuffle.click();
+  await expect(page.locator("#result-status")).toHaveText("Your turn");
+});
+
+test("a lost shared puzzle stays hidden when the opening script fails", async ({ page }) => {
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route("**/src/js/opening.js", route => route.abort());
+  await page.route("**/src/js/solver.mjs", async route => { await held; await route.continue(); });
+  await page.goto("/#digits=5555&ops=asmd&parens=on&mode=puzzle", { waitUntil: "commit" });
+  await page.getByRole("link", { name: "The rules" }).click();
+  await expect(page).toHaveURL(/#how-it-works$/);
+  release();
+  await expect(page.locator("#result-status")).toHaveText("Your turn");
+  await expect(page).toHaveURL(/&mode=puzzle$/);
+});
+
+test("a later script error does not replace a working result", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#result-status")).toHaveText("Exact match");
+  // Same-origin, so the page's CSP allows it; the file does not exist. The window listener
+  // runs in the capture phase, before this script's own error handler resolves.
+  await page.evaluate(() => new Promise(resolve => {
+    const script = document.createElement("script");
+    script.src = "/missing.js";
+    script.addEventListener("error", resolve);
+    document.head.append(script);
+  }));
+  await expect(page.locator("#result-status")).toHaveText("Exact match");
+  await expect(page.locator("#expression")).toHaveText("5 + 5 + 5 − 5");
+});
+
+test("all solutions open on request, follow changes, and stay hidden in puzzle mode", async ({ page }) => {
+  await page.goto("/#digits=1234&ops=a&parens=on");
+  const box = page.locator("#all-solutions");
+  await box.getByText("Show all solutions").click();
+  await expect(box.locator("summary")).toHaveText("1 distinct solution");
+  await expect(box.getByRole("listitem")).toHaveText(["1 + 2 + 3 + 4"]);
+
+  // New settings close the list and recompute it when opened again.
+  await page.getByRole("checkbox", { name: "Allow multiplication" }).check();
+  await expect(box).not.toHaveAttribute("open");
+  await box.getByText("Show all solutions").click();
+  await expect(box.locator("summary")).toHaveText(/^\d+ distinct solutions$/);
+  expect(await box.getByRole("listitem").count()).toBeGreaterThan(1);
+
+  await page.getByRole("checkbox", { name: "Hide the answer until I ask" }).check();
+  await expect(box).toBeHidden();
+  await page.getByRole("button", { name: "Reveal the answer" }).click();
+  await expect(box).toBeVisible();
+
+  // Hiding the answer again removes the opened list from the page, not just from view.
+  await box.getByText("Show all solutions").click();
+  await expect(box.getByRole("listitem").first()).toBeVisible();
+  await page.getByRole("button", { name: "Hide the answer" }).click();
+  await expect(box).toBeHidden();
+  await expect(box.locator("li")).toHaveCount(0);
+  await expect(box).not.toHaveAttribute("open");
+  await page.getByRole("button", { name: "Reveal the answer" }).click();
+  await expect(box.locator("summary")).toHaveText("Show all solutions");
+
+  await page.locator("#digit-1").fill("1");
+  for (const index of [2, 3, 4]) await page.locator(`#digit-${index}`).fill("1");
+  await expect(page.getByRole("button", { name: "Reveal the answer" })).toBeVisible();
+  await page.getByRole("button", { name: "Reveal the answer" }).click();
+  await expect(page.locator("#result-status")).toHaveText("Closest result");
+  await expect(box).toBeHidden();
+});
+
+test("a digit can be dragged right after using its arrow button", async ({ page }) => {
+  await page.goto("/");
+  // The digit is not focused yet, so pressing on it focuses and selects it before the drag.
+  await page.getByRole("button", { name: "Increase first digit" }).focus();
+  await page.keyboard.press("Enter");
+  const digit = page.locator("#digit-1");
+  await expect(digit).toHaveValue("6");
+  const box = await digit.boundingBox();
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 64, { steps: 8 });
+  await page.mouse.up();
+  await expect(digit).toHaveValue("8");
 });
