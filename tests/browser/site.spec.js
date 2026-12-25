@@ -10,6 +10,14 @@ async function accessibleNames(page) {
   return nodes.filter(node => !node.ignored && node.name?.value).map(node => `${node.role.value}: ${node.name.value.trim()}`);
 }
 
+async function swipeUp(page, x, y, distance) {
+  const session = await page.context().newCDPSession(page);
+  await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - distance }] });
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await session.detach();
+}
+
 test("loads locally without errors or third-party requests", async ({ page, baseURL }) => {
   const errors = [];
   const external = [];
@@ -56,10 +64,7 @@ test("digits support arrow buttons, keyboard input, and mouse or touch dragging"
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   if (isMobile) {
-    const session = await page.context().newCDPSession(page);
-    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
-    await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - 56 }] });
-    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await swipeUp(page, x, y, 56);
   } else {
     await page.mouse.move(x, y);
     await page.mouse.down();
@@ -69,6 +74,29 @@ test("digits support arrow buttons, keyboard input, and mouse or touch dragging"
   await expect(digit).toHaveValue("7");
   await page.getByRole("button", { name: "Shuffle" }).click();
   for (const input of await page.locator(".digit-input").all()) await expect(input).toHaveValue(/^[0-9]$/);
+});
+
+test("digit arrows have large tap targets and let the page scroll", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Requires a touchscreen");
+  await page.goto("/");
+  const digit = page.locator("#digit-1");
+  const increase = page.getByRole("button", { name: "Increase first digit" });
+  const decrease = page.getByRole("button", { name: "Decrease first digit" });
+  await increase.tap();
+  await expect(digit).toHaveValue("6");
+  await decrease.tap();
+  await expect(digit).toHaveValue("5");
+
+  const box = await increase.boundingBox();
+  const before = await page.evaluate(() => scrollY);
+  await swipeUp(page, box.x + box.width / 2, box.y + box.height / 2, 100);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before);
+  await expect(digit).toHaveValue("5");
+  for (const arrow of [increase, decrease]) {
+    const target = await arrow.boundingBox();
+    expect(target.width).toBeGreaterThanOrEqual(44);
+    expect(target.height).toBeGreaterThanOrEqual(44);
+  }
 });
 
 test("Cloudflare serves security headers and hides repository files", async ({ request }) => {
