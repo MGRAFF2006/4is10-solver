@@ -347,6 +347,18 @@ for (const [opening, replacement] of [["#digits=1158&ops=asmd&parens=on&mode=puz
   });
 }
 
+test("a puzzle link is not lost when the address changes again right away", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#result-status")).toHaveText("Exact match");
+  // Saving the previous puzzle can land between following a link and its hashchange event.
+  await page.evaluate(() => {
+    location.hash = "digits=1158&ops=asmd&parens=on&mode=puzzle";
+    history.replaceState(null, "", "#digits=5555&ops=asmd&parens=on");
+  });
+  await expect(page.locator("#expression")).toHaveText("Make 10 with 1, 1, 5 and 8.");
+  await expect(page).toHaveURL(/#digits=1158&ops=asmd&parens=on&mode=puzzle$/);
+});
+
 test("a solver that fails to load says so", async ({ page }) => {
   await page.route("**/src/js/solver.mjs", route => route.abort());
   await page.goto("/");

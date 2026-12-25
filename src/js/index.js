@@ -280,8 +280,9 @@ solutionsBox.addEventListener("toggle", () => {
     return item;
   }));
 });
-addEventListener("hashchange", () => {
-  if (applyHash()) changed();
+// The address may have been saved again before this event arrives, so read the event's own URL.
+addEventListener("hashchange", event => {
+  if (applyHash(new URL(event.newURL).hash)) changed();
   // In-page links such as #solver have already scrolled; keep the puzzle in the address.
   else if (sharedHash) history.replaceState(null, "", sharedHash);
 });
