@@ -310,9 +310,12 @@ addEventListener("hashchange", event => {
 // latest puzzle fragment seen before startup (see opening.js) and put it back.
 if (!applyHash() && applyHash(document.documentElement.dataset.puzzleFragment ?? "")) {
   history.replaceState(null, "", sharedHash);
-} else if (!("opening" in document.documentElement.dataset) && location.hash) {
-  // Without opening.js, an in-page link may have replaced a puzzle that was meant to stay hidden.
-  hideBox.checked ||= !sharedHash;
+} else if (!sharedHash && location.hash && !("opening" in document.documentElement.dataset)) {
+  // Without opening.js, an in-page link may have replaced a puzzle that was meant to stay
+  // hidden. Its digits are lost, but neither the page nor its address may show an answer.
+  hideBox.checked = true;
+  sharedHash = puzzleHash();
+  history.replaceState(null, "", sharedHash);
 }
 const openingHash = puzzleHash();
 showSolution();

@@ -331,11 +331,12 @@ for (const [opening, replacement] of [["#digits=1158&ops=asmd&parens=on&mode=puz
     expect((await accessibleNames(page)).filter(name => /^button: (Copy link|Shuffle)/.test(name))).toEqual([]);
     await expect(page.locator("#hide-answer").click({ timeout: 1000 })).rejects.toThrow();
     if (replacement) await page.evaluate(hash => { location.hash = hash; }, replacement);
-    // In-page links replace the fragment while the solver is still loading.
+    // In-page links scroll while the solver is still loading, but the address keeps the puzzle.
     await page.locator(".skip-link").focus();
     await page.keyboard.press("Enter");
     await page.getByRole("link", { name: "The rules" }).click();
-    await expect(page).toHaveURL(/#how-it-works$/);
+    await expect(page.locator("#how-it-works")).toBeInViewport();
+    await expect(page).toHaveURL(/#digits=1158&ops=asmd&parens=on&mode=puzzle$/);
     release();
     await expect(controls).not.toHaveAttribute("inert");
     // Chromium updates its accessibility tree asynchronously.
@@ -388,11 +389,16 @@ test("reloading after a failed load reopens the shared puzzle", async ({ page })
   let release;
   const held = new Promise(resolve => { release = resolve; });
   await page.route("**/src/js/solver.mjs", async route => { await held; await route.abort(); });
+  const puzzle = /#digits=1158&ops=asmd&parens=on&mode=puzzle$/;
   await page.goto("/#digits=1158&ops=asmd&parens=on&mode=puzzle", { waitUntil: "commit" });
+  // In-page links must not cost the puzzle, neither while loading nor after the failure.
   await page.getByRole("link", { name: "The rules" }).click();
-  await expect(page).toHaveURL(/#how-it-works$/);
+  await expect(page.locator("#how-it-works")).toBeInViewport();
+  await expect(page).toHaveURL(puzzle);
   release();
   await expect(page.locator("#result-status")).toHaveText("Couldn’t load");
+  await page.getByRole("link", { name: /Let’s solve it/ }).click();
+  await expect(page).toHaveURL(puzzle);
   await page.unroute("**/src/js/solver.mjs");
   await page.reload();
   await expect(page.locator("#result-status")).toHaveText("Your turn");
@@ -433,6 +439,7 @@ test("a lost shared puzzle stays hidden when the opening script fails", async ({
   await expect(page).toHaveURL(/#how-it-works$/);
   release();
   await expect(page.locator("#result-status")).toHaveText("Your turn");
+  await expect(page).toHaveURL(/&mode=puzzle$/);
 });
 
 test("a later script error does not replace a working result", async ({ page }) => {
