@@ -31,7 +31,6 @@ function spoken(text) {
   return text.replace(/[+−×÷()]/g, symbol => ` ${spokenSymbols[symbol]} `).replace(/\s+/g, " ").trim();
 }
 
-
 function currentPuzzle() {
   return [inputs.map(input => Number(input.value)), operatorBoxes.filter(box => box.checked).map(box => box.value),
     parenthesesBox.checked];
@@ -241,7 +240,11 @@ form.querySelectorAll('input[type="checkbox"]').forEach(input => {
 // Save the mode right away: an address copied in the next 600 ms must not reveal the answer.
 hideBox.addEventListener("change", saveHash);
 document.querySelector("#randomize").addEventListener("click", () => {
-  inputs.forEach(input => setDigit(input, Math.floor(Math.random() * 10)));
+  // A hidden puzzle asks the visitor to make ten, so look for digits that can. Some settings
+  // allow few or no tens, so stop after a while and keep the last digits.
+  let tries = hideBox.checked ? 100 : 1;
+  do inputs.forEach(input => setDigit(input, Math.floor(Math.random() * 10)));
+  while (--tries && !solve(...currentPuzzle())?.exact);
   changed();
 });
 let copyReset;
