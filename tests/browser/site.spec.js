@@ -234,7 +234,7 @@ test("puzzle mode hides the answer until a hint or reveal is asked for", async (
   await expect(status).toHaveText("Hint");
   await expect(expression).toHaveText("Start with 5 + 5.");
   await expect(page.getByRole("button", { name: "Show a hint" })).toBeHidden();
-  await expect(page.getByRole("button", { name: "Reveal the answer" })).toBeFocused();
+  await expect(expression).toBeFocused();
   await expect(page.getByRole("status")).toHaveText("Hint: Start with 5 plus 5.");
 
   await page.getByRole("button", { name: "Reveal the answer" }).click();
@@ -253,6 +253,127 @@ test("puzzle mode hides the answer until a hint or reveal is asked for", async (
   await page.getByRole("checkbox", { name: "Hide the answer until I ask" }).uncheck();
   await expect(page.locator("#puzzle-actions")).toBeHidden();
   await expect(page).toHaveURL(/#digits=4555&ops=asmd&parens=on$/);
+});
+
+test("visitors can enter, correct and solve a puzzle themselves", async ({ page }) => {
+  await page.goto("/#digits=1158&ops=asmd&parens=on");
+  const field = page.getByLabel("Your solution");
+  const message = page.locator("#attempt-message");
+  const status = page.locator("#result-status");
+  await expect(field).toBeHidden();
+  await page.getByRole("checkbox", { name: "Hide the answer until I ask" }).check();
+  await expect(field).toBeVisible();
+
+  // Enter checks the attempt; it must not find a solution and give the answer away.
+  await field.fill("8+5-1-1");
+  await field.press("Enter");
+  await expect(message).toHaveText("That makes 11, not 10.");
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await expect(status).toHaveText("Your turn");
+  await expect(page.locator("#answer")).toHaveText("?");
+  await expect(page.locator("#all-solutions")).toBeHidden();
+  await expect(page.getByRole("status")).toHaveText("That makes 11, not 10.");
+  await field.press("Backspace");
+  await expect(message).toHaveText("");
+  await expect(page.getByRole("status")).toHaveText("");
+
+  // As typed on a German keyboard, with a colon for division.
+  await field.fill("8:(1-1:5)");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(message).toHaveText("Correct! That makes 10.");
+  await expect(status).toHaveText("Solved");
+  await expect(page.locator("#expression")).toHaveText("8 ÷ (1 − 1 ÷ 5)");
+  await expect(page.locator("#answer")).toHaveText("10.");
+  await expect(page.getByRole("button", { name: "Show a hint" })).toBeHidden();
+  await expect(page.locator("#all-solutions")).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("Solved: 8 divided by open bracket 1 minus 1 divided by 5 close bracket equals 10.");
+
+  // The next puzzle starts empty and hidden.
+  await page.locator("#digit-4").press("ArrowDown");
+  await expect(status).toHaveText("Your turn");
+  await expect(field).toHaveValue("");
+  await expect(message).toHaveText("");
+  await expect(page.locator("#all-solutions")).toBeHidden();
+  await page.getByRole("button", { name: "Reveal the answer" }).click();
+  await expect(field).toBeHidden();
+});
+
+test("a solution can be entered with the keys alone", async ({ page }) => {
+  await page.goto("/#digits=1158&ops=asmd&parens=on&mode=puzzle");
+  const field = page.getByLabel("Your solution");
+  const keys = page.locator("#keys");
+  const press = name => keys.getByRole("button", { name, exact: true }).first().click();
+  for (const name of ["8", "Divided by", "Open bracket", "1", "Minus", "1", "Divided by", "5", "5", "Delete", "Close bracket"]) await press(name);
+  await expect(field).toHaveValue("8÷(1−1÷5)");
+  // The phone's keyboard stays closed.
+  await expect(field).not.toBeFocused();
+  for (const key of await keys.getByRole("button").all()) expect((await key.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(page.locator("#result-status")).toHaveText("Solved");
+
+  // Keys insert at the caret, and switched-off rules have no key.
+  await field.fill("8+5");
+  await field.press("ArrowLeft");
+  await press("1");
+  await expect(field).toHaveValue("8+15");
+  await page.getByRole("checkbox", { name: "Allow multiplication" }).uncheck();
+  await page.getByRole("checkbox", { name: "Allow parentheses" }).uncheck();
+  for (const name of ["Times", "Open bracket", "Close bracket"]) await expect(keys.getByRole("button", { name })).toBeDisabled();
+});
+
+test("correcting a solution or asking for a hint never puts Reveal under the finger", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/#digits=1158&ops=asmd&parens=on&mode=puzzle");
+  const status = page.locator("#result-status");
+  await page.getByLabel("Your solution").fill("8+8+5+5");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(page.locator("#attempt-message")).toContainText("Missing");
+  // Tap twice at the same place, near the lower edge of Delete.
+  const key = page.locator("#delete-key");
+  await key.scrollIntoViewIfNeeded();
+  const box = await key.boundingBox();
+  for (let tap = 0; tap < 2; tap++) await page.mouse.click(box.x + 10, box.y + box.height - 4);
+  await expect(page.getByLabel("Your solution")).toHaveValue("8+8+5");
+  await expect(page.locator("#attempt-message")).toHaveText("");
+  await expect(status).toHaveText("Your turn");
+
+  const hint = page.getByRole("button", { name: "Show a hint" });
+  await hint.scrollIntoViewIfNeeded();
+  const target = await hint.boundingBox();
+  for (let tap = 0; tap < 2; tap++) await page.mouse.click(target.x + 10, target.y + target.height / 2);
+  await expect(status).toHaveText("Hint");
+
+  // Holding Enter repeats the key press.
+  await page.getByRole("button", { name: "Shuffle" }).click();
+  await hint.focus();
+  for (let press = 0; press < 3; press++) await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(status).toHaveText("Hint");
+});
+
+test("an edited solution is not announced as wrong any more", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-01-01T08:00:00") });
+  await page.goto("/#digits=1158&ops=asmd&parens=on&mode=puzzle");
+  await page.clock.pauseAt(new Date("2026-01-01T09:00:00"));
+  const field = page.getByLabel("Your solution");
+  await field.fill("8+5-1-1");
+  await field.press("Enter");
+  await field.press("Backspace");
+  await page.clock.runFor(1000);
+  await expect(page.getByRole("status")).toHaveText("");
+  await field.press("1");
+  await field.press("Enter");
+  await page.clock.runFor(1000);
+  await expect(page.getByRole("status")).toHaveText("That makes 11, not 10.");
+});
+
+test("the closest result counts as solved when ten is out of reach", async ({ page }) => {
+  await page.goto("/#digits=1111&ops=asmd&parens=on&mode=puzzle");
+  await page.getByLabel("Your solution").fill("1+1+1+1");
+  await page.getByLabel("Your solution").press("Enter");
+  await expect(page.locator("#attempt-message")).toHaveText("Well done! Ten isn’t reachable, and 4 is as close as it gets.");
+  await expect(page.locator("#result-status")).toHaveText("Solved");
+  await expect(page.locator("#result-note")).toHaveText("No exact ten with these settings. Off by 6.");
 });
 
 test("a shared puzzle-mode link opens hidden, also when ten is out of reach", async ({ page }) => {

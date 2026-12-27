@@ -1,3 +1,4 @@
+import { checkAnswer } from "./answer.mjs";
 import { allSolutions, solve } from "./solver.mjs";
 
 const form = document.querySelector("#solver");
@@ -15,6 +16,10 @@ const hideBox = document.querySelector("#hide-answer");
 const puzzleActions = document.querySelector("#puzzle-actions");
 const hintButton = document.querySelector("#hint");
 const revealButton = document.querySelector("#reveal");
+const attemptBox = document.querySelector("#attempt");
+const attemptInput = document.querySelector("#attempt-input");
+const attemptMessage = document.querySelector("#attempt-message");
+const digitKeys = [...document.querySelectorAll(".digit-key")];
 const solutionsBox = document.querySelector("#all-solutions");
 const solutionsSummary = solutionsBox.querySelector("summary");
 const solutionsList = solutionsBox.querySelector("ol");
@@ -26,6 +31,8 @@ let settleTimer;
 // With "Hide the answer" on, each new puzzle starts hidden until a hint or reveal is asked for.
 let hinted = false;
 let revealed = false;
+// The visitor's own correct solution to the current puzzle, as returned by checkAnswer().
+let solved = null;
 
 function spoken(text) {
   return text.replace(/[+−×÷()]/g, symbol => ` ${spokenSymbols[symbol]} `).replace(/\s+/g, " ").trim();
@@ -42,8 +49,9 @@ function showSolution() {
   const valid = inputs.every(input => input.validity.valid);
   const result = valid ? solve(...currentPuzzle()) : null;
   // Listing every solution would give away a hidden answer, so remove it, not just hide it.
-  solutionsBox.hidden = !result?.exact || (hideBox.checked && !revealed);
+  solutionsBox.hidden = !result?.exact || (hideBox.checked && !revealed && !solved);
   if (solutionsBox.hidden) clearSolutions();
+  attemptBox.hidden = !result || !hideBox.checked || revealed;
   if (!result) {
     panel.dataset.state = "invalid";
     status.textContent = "Check your inputs";
@@ -57,9 +65,12 @@ function showSolution() {
     return `Check your inputs. ${expression.textContent} ${note.textContent}`;
   }
   puzzleActions.hidden = !hideBox.checked;
-  hintButton.hidden = hinted || revealed;
+  digitKeys.forEach((key, index) => { key.textContent = inputs[index].value; });
+  attemptBox.querySelectorAll("[data-operator]").forEach(key => { key.disabled = !operators.includes(key.dataset.operator); });
+  attemptBox.querySelectorAll(".parenthesis-key").forEach(key => { key.disabled = !parenthesesBox.checked; });
+  hintButton.hidden = hinted || revealed || solved !== null;
   revealButton.textContent = revealed ? "Hide the answer" : "Reveal the answer";
-  if (hideBox.checked && !revealed) {
+  if (hideBox.checked && !revealed && !solved) {
     const digits = inputs.map(input => input.value);
     const task = `Make 10 with ${digits.slice(0, 3).join(", ")} and ${digits[3]}.`;
     const hint = result.exact ? `Start with ${result.firstStep}.`
@@ -72,10 +83,13 @@ function showSolution() {
       : "Use each digit exactly once. Ask for a hint or reveal the answer.";
     return hinted ? `Hint: ${spoken(hint)}` : `Your turn. ${task}`;
   }
+  // Show the visitor's own solution, unless they asked for ours.
+  const shown = hideBox.checked && !revealed ? solved : result;
+  const title = shown === solved ? "Solved" : result.exact ? "Exact match" : "Closest result";
   panel.dataset.state = result.exact ? "exact" : "closest";
-  status.textContent = result.exact ? "Exact match" : "Closest result";
-  expression.textContent = result.expression;
-  answer.textContent = result.exact ? "10" : formatter.format(result.value);
+  status.textContent = title;
+  expression.textContent = shown.expression;
+  answer.textContent = result.exact ? "10" : formatter.format(shown.value);
   if (result.exact) {
     const dot = document.createElement("span");
     dot.className = "answer-dot";
@@ -83,11 +97,11 @@ function showSolution() {
     dot.setAttribute("aria-hidden", "true");
     answer.append(dot);
   }
-  const distance = formatter.format(Math.abs(10 - result.value));
+  const distance = formatter.format(Math.abs(10 - shown.value));
   note.textContent = result.exact ? "All four digits. Every one used exactly once."
     : `No exact ten with these settings. Off by ${distance}.`;
-  return result.exact ? `Exact match: ${spoken(result.expression)} equals 10.`
-    : `Closest result: ${spoken(result.expression)} equals ${formatter.format(result.value)}, off by ${distance}.`;
+  return result.exact ? `${title}: ${spoken(shown.expression)} equals 10.`
+    : `${title}: ${spoken(shown.expression)} equals ${formatter.format(shown.value)}, off by ${distance}.`;
 }
 
 // The puzzle lives in the address fragment, e.g. #digits=1158&ops=asmd&parens=on,
@@ -147,7 +161,7 @@ function applyHash(fragment = location.hash) {
 function update() {
   const summary = showSolution();
   // A spoken answer must not stay readable once the answer is hidden or no longer shown.
-  const spokenAnswer = /^(Exact match|Closest result):/.test(announcement.textContent);
+  const spokenAnswer = /^(Exact match|Closest result|Solved):/.test(announcement.textContent);
   if (spokenAnswer && ["hidden", "invalid"].includes(panel.dataset.state)) announcement.textContent = "";
   clearTimeout(settleTimer);
   settleTimer = setTimeout(() => {
@@ -162,10 +176,28 @@ function clearSolutions() {
   solutionsList.replaceChildren();
 }
 
+function showAttemptMessage(message, wrong = false) {
+  attemptMessage.style.minHeight = "";
+  attemptMessage.textContent = message;
+  attemptInput.setAttribute("aria-invalid", String(wrong));
+}
+
+// An edited solution is no longer the one the message is about. Keep the space it took:
+// if the keys moved up, a second tap on "Delete" could land on "Reveal the answer".
+function clearAttemptMessage() {
+  const height = attemptMessage.offsetHeight;
+  if (announcement.textContent === spoken(attemptMessage.textContent)) announcement.textContent = "";
+  showAttemptMessage("");
+  attemptMessage.style.minHeight = `${height}px`;
+}
+
 // A new puzzle or new settings: hide the answer again if the visitor asked for that.
 function changed() {
   hinted = false;
   revealed = false;
+  solved = null;
+  attemptInput.value = "";
+  showAttemptMessage("");
   clearSolutions();
   update();
 }
@@ -247,12 +279,39 @@ form.addEventListener("submit", event => {
 hintButton.addEventListener("click", () => {
   hinted = true;
   update();
-  // The hint button disappears; keep keyboard focus on the next action.
-  revealButton.focus();
+  // The hint button disappears; move on to the hint. Not to Reveal, which a held Enter key
+  // would then press as well.
+  expression.focus();
 });
 revealButton.addEventListener("click", () => {
   revealed = !revealed;
   update();
+});
+document.querySelector("#attempt-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const check = checkAnswer(attemptInput.value, ...currentPuzzle());
+  showAttemptMessage(check.message, !check.correct);
+  if (check.correct) solved = check;
+  update();
+  if (check.correct) return;
+  // Say what is wrong instead of repeating the task. Emptying first repeats an unchanged message.
+  announcement.textContent = "";
+  clearTimeout(settleTimer);
+  settleTimer = setTimeout(() => {
+    announcement.textContent = spoken(attemptMessage.textContent);
+    saveHash();
+  }, 100);
+});
+attemptInput.addEventListener("input", clearAttemptMessage);
+// The keys save phones from switching between keyboard layouts. They leave the focus alone,
+// so tapping one does not open the phone's keyboard.
+document.querySelector("#keys").addEventListener("click", event => {
+  const key = event.target.closest("button");
+  if (!key) return;
+  const { selectionStart: start, selectionEnd: end } = attemptInput;
+  if (key.id !== "delete-key") attemptInput.setRangeText(key.textContent, start, end, "end");
+  else attemptInput.setRangeText("", start === end ? Math.max(0, start - 1) : start, end, "end");
+  clearAttemptMessage();
 });
 form.querySelectorAll('input[type="checkbox"]').forEach(input => {
   input.addEventListener("change", changed);

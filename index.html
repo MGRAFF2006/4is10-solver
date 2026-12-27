@@ -23,6 +23,7 @@
         <div><p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> A little arithmetic. A lot of possibilities.</p><h1 id="heading">Make it<br><span>add up.</span></h1></div>
         <div class="intro-aside"><span class="edition">THE FOUR-NUMBER PUZZLE / 01</span><p>Four digits. One perfect ten.<br>Choose your numbers. We’ll find<br class="desktop-break"> the way to get there.</p><a class="text-link" href="#solver">Let’s solve it <span aria-hidden="true">↓</span></a></div>
       </section>
+      <form id="attempt-form" novalidate></form>
       <form id="solver" class="solver" aria-labelledby="solver-heading">
         <div class="panel-heading"><h2 id="solver-heading"><span class="section-number">01 /</span> Your four digits</h2><div class="panel-actions" inert><button type="button" id="copy-link" class="text-button">Copy link</button><button type="button" id="randomize" class="text-button">Shuffle <span aria-hidden="true">↗</span></button></div></div>
         <div class="puzzle-layout">
@@ -62,8 +63,19 @@
           </div>
           <section class="result-panel" aria-labelledby="result-heading">
             <div class="result-topline"><h2 id="result-heading">The result</h2><span id="result-status" class="result-status">Loading…</span></div>
-            <div class="result-body"><span class="result-mark" aria-hidden="true">=</span><p id="expression" class="expression">If this takes long, reload the page.</p><p id="answer" class="answer">?<span class="answer-dot">.</span></p></div>
-            <div id="puzzle-actions" class="puzzle-actions" hidden><button type="button" id="hint" class="text-button">Show a hint</button><button type="button" id="reveal" class="text-button">Reveal the answer</button></div>
+            <div class="result-body"><span class="result-mark" aria-hidden="true">=</span><p id="expression" class="expression" tabindex="-1">If this takes long, reload the page.</p><p id="answer" class="answer">?<span class="answer-dot">.</span></p></div>
+            <!-- The field and Check belong to attempt-form, so Enter checks instead of finding a solution. -->
+            <div id="attempt" class="attempt" hidden>
+              <label for="attempt-input">Your solution</label>
+              <div class="attempt-line"><input id="attempt-input" class="attempt-input" form="attempt-form" type="text" maxlength="60" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="attempt-message"><button type="submit" form="attempt-form" class="check-button">Check</button></div>
+              <p id="attempt-message" class="attempt-message"></p>
+              <div id="keys" class="keys" role="group" aria-label="Keys">
+                <button type="button" class="key digit-key"></button><button type="button" class="key digit-key"></button><button type="button" class="key digit-key"></button><button type="button" class="key digit-key"></button>
+                <button type="button" class="key" data-operator="+" aria-label="Plus">+</button><button type="button" class="key" data-operator="-" aria-label="Minus">−</button><button type="button" class="key" data-operator="*" aria-label="Times">×</button><button type="button" class="key" data-operator="/" aria-label="Divided by">÷</button>
+                <button type="button" class="key parenthesis-key" aria-label="Open bracket">(</button><button type="button" class="key parenthesis-key" aria-label="Close bracket">)</button><button type="button" id="delete-key" class="key delete-key">Delete</button>
+              </div>
+            </div>
+            <div id="puzzle-actions" class="puzzle-actions" hidden><button type="button" id="reveal" class="text-button">Reveal the answer</button><button type="button" id="hint" class="text-button">Show a hint</button></div>
             <details id="all-solutions" class="all-solutions" hidden><summary>Show all solutions</summary><ol></ol><p class="hint">Reordering or regrouping the terms of a sum or the factors of a product doesn’t count as a new solution.</p></details>
             <p id="result-note" class="result-note">All four digits. Every one used exactly once.</p>
             <p id="announcement" class="sr-only" role="status"></p>

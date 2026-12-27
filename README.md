@@ -4,7 +4,7 @@ Four digits. One perfect ten. A small arithmetic puzzle solver with a responsive
 
 **[Open the live site](https://4is10-solver.graff-mathis.workers.dev)** · [Source](https://github.com/MGRAFF2006/4is10-solver)
 
-Choose four digits from 0 to 9, allow the operations you want, and make ten. Drag a digit up or down, use its buttons or keyboard arrows, or type directly. The address keeps the current puzzle, for example `#digits=1158&ops=asmd&parens=on` (operations: **a**dd, **s**ubtract, **m**ultiply, **d**ivide), so **Copy link** or the address bar shares it. Tick **Hide the answer until I ask** to solve it yourself: ask for a hint (the first operation to work out) or reveal the answer. **Shuffle** then looks for digits that can make ten. Shared links keep this setting (`&mode=puzzle`). Once the answer is shown, **Show all solutions** lists every distinct way to make ten. The fragment never reaches the server. All calculations happen in your browser; there are no runtime dependencies, external fonts, analytics, or backend calls.
+Choose four digits from 0 to 9, allow the operations you want, and make ten. Drag a digit up or down, use its buttons or keyboard arrows, or type directly. The address keeps the current puzzle, for example `#digits=1158&ops=asmd&parens=on` (operations: **a**dd, **s**ubtract, **m**ultiply, **d**ivide), so **Copy link** or the address bar shares it. Tick **Hide the answer until I ask** to solve it yourself: enter your own solution and check it, ask for a hint (the first operation to work out) or reveal the answer. The check says whether the expression, the digits or the result are wrong. `*`, `x` and `×` all multiply, `/`, `:` and `÷` divide, and the keys below the field do the same without a keyboard. **Shuffle** then looks for digits that can make ten. Shared links keep this setting (`&mode=puzzle`). Once the answer is shown, **Show all solutions** lists every distinct way to make ten. The fragment never reaches the server. All calculations happen in your browser; there are no runtime dependencies, external fonts, analytics, or backend calls.
 
 ## Run
 
@@ -48,6 +48,7 @@ The solver prefers a simple expression without parentheses. If necessary, it sea
 - `src/js/index.js`: accessible inputs, dragging, and result display.
 - `src/js/opening.js`: remembers the latest shared puzzle in the address while the page loads, before in-page links can replace it.
 - `src/js/solver.mjs`: pure solver shared by the browser and Node tests.
+- `src/js/answer.mjs`: checks a visitor’s own solution and says what is wrong.
 - `scripts/build.mjs`: copies only public assets to `dist/`.
 - `wrangler.jsonc`, `_headers`: Cloudflare hosting and security headers.
 
@@ -78,6 +79,12 @@ Cloudflare Pages is also connected to this repository. Every push to `main` publ
 - **Dependabot**: monthly updates for the pinned development tools and GitHub Actions. Actions are pinned to commit hashes.
 
 Cloudflare hosting uses the default Workers subdomain; no custom-domain DNS changes are required. GitHub workflows become available after these files are committed and pushed.
+
+## Roadmap
+
+- **Done:** shared links, puzzle mode with hints, every distinct solution, entering and checking your own solution.
+- **Ideas, not planned yet:** a daily puzzle with a shareable result; difficulty levels and a puzzle explorer.
+- **Known:** the browser’s Back button can turn puzzle mode off after an in-page link was used.
 
 ## License
 

@@ -6,9 +6,9 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "wrangler dev --ip 127.0.0.1 --port 8787",
-    "test": "node --test tests/solver.test.mjs",
+    "test": "node --test tests/*.test.mjs",
     "test:browser": "playwright test",
-    "check": "node --check src/js/opening.js && node --check src/js/index.js && node --check src/js/solver.mjs && npm test",
+    "check": "node --check src/js/opening.js && node --check src/js/index.js && node --check src/js/solver.mjs && node --check src/js/answer.mjs && npm test",
     "deploy:check": "wrangler deploy --dry-run",
     "deploy": "wrangler deploy"
   },
