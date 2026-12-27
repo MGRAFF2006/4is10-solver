@@ -332,7 +332,7 @@ test("correcting a solution or asking for a hint never puts Reveal under the fin
   await key.scrollIntoViewIfNeeded();
   const box = await key.boundingBox();
   for (let tap = 0; tap < 2; tap++) await page.mouse.click(box.x + 10, box.y + box.height - 4);
-  await expect(page.getByLabel("Your solution")).toHaveValue("8+8+");
+  await expect(page.getByLabel("Your solution")).toHaveValue("8+8+5");
   await expect(page.locator("#attempt-message")).toHaveText("");
   await expect(status).toHaveText("Your turn");
 
