@@ -255,6 +255,80 @@ test("puzzle mode hides the answer until a hint or reveal is asked for", async (
   await expect(page).toHaveURL(/#digits=4555&ops=asmd&parens=on$/);
 });
 
+test("visitors can enter, correct and solve a puzzle themselves", async ({ page }) => {
+  await page.goto("/#digits=1158&ops=asmd&parens=on");
+  const field = page.getByLabel("Your solution");
+  const message = page.locator("#attempt-message");
+  const status = page.locator("#result-status");
+  await expect(field).toBeHidden();
+  await page.getByRole("checkbox", { name: "Hide the answer until I ask" }).check();
+  await expect(field).toBeVisible();
+
+  // Enter checks the attempt; it must not find a solution and give the answer away.
+  await field.fill("8+5-1-1");
+  await field.press("Enter");
+  await expect(message).toHaveText("That makes 11, not 10.");
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await expect(status).toHaveText("Your turn");
+  await expect(page.locator("#answer")).toHaveText("?");
+  await expect(page.locator("#all-solutions")).toBeHidden();
+  await expect(page.getByRole("status")).toHaveText("That makes 11, not 10.");
+  await field.press("Backspace");
+  await expect(message).toHaveText("");
+
+  // As typed on a German keyboard, with a colon for division.
+  await field.fill("8:(1-1:5)");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(message).toHaveText("Correct! That makes 10.");
+  await expect(status).toHaveText("Solved");
+  await expect(page.locator("#expression")).toHaveText("8 ÷ (1 − 1 ÷ 5)");
+  await expect(page.locator("#answer")).toHaveText("10.");
+  await expect(page.getByRole("button", { name: "Show a hint" })).toBeHidden();
+  await expect(page.locator("#all-solutions")).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("Solved: 8 divided by open bracket 1 minus 1 divided by 5 close bracket equals 10.");
+
+  // The next puzzle starts empty and hidden.
+  await page.locator("#digit-4").press("ArrowDown");
+  await expect(status).toHaveText("Your turn");
+  await expect(field).toHaveValue("");
+  await expect(message).toHaveText("");
+  await expect(page.locator("#all-solutions")).toBeHidden();
+  await page.getByRole("button", { name: "Reveal the answer" }).click();
+  await expect(field).toBeHidden();
+});
+
+test("a solution can be entered with the keys alone", async ({ page }) => {
+  await page.goto("/#digits=1158&ops=asmd&parens=on&mode=puzzle");
+  const field = page.getByLabel("Your solution");
+  const keys = page.locator("#keys");
+  const press = name => keys.getByRole("button", { name, exact: true }).first().click();
+  for (const name of ["8", "Divided by", "Open bracket", "1", "Minus", "1", "Divided by", "5", "5", "Delete", "Close bracket"]) await press(name);
+  await expect(field).toHaveValue("8÷(1−1÷5)");
+  // The phone's keyboard stays closed.
+  await expect(field).not.toBeFocused();
+  for (const key of await keys.getByRole("button").all()) expect((await key.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(page.locator("#result-status")).toHaveText("Solved");
+
+  // Keys insert at the caret, and switched-off rules have no key.
+  await field.fill("8+5");
+  await field.press("ArrowLeft");
+  await press("1");
+  await expect(field).toHaveValue("8+15");
+  await page.getByRole("checkbox", { name: "Allow multiplication" }).uncheck();
+  await page.getByRole("checkbox", { name: "Allow parentheses" }).uncheck();
+  for (const name of ["Times", "Open bracket", "Close bracket"]) await expect(keys.getByRole("button", { name })).toBeDisabled();
+});
+
+test("the closest result counts as solved when ten is out of reach", async ({ page }) => {
+  await page.goto("/#digits=1111&ops=asmd&parens=on&mode=puzzle");
+  await page.getByLabel("Your solution").fill("1+1+1+1");
+  await page.getByLabel("Your solution").press("Enter");
+  await expect(page.locator("#attempt-message")).toHaveText("Well done! Ten isn’t reachable, and 4 is as close as it gets.");
+  await expect(page.locator("#result-status")).toHaveText("Solved");
+  await expect(page.locator("#result-note")).toHaveText("No exact ten with these settings. Off by 6.");
+});
+
 test("a shared puzzle-mode link opens hidden, also when ten is out of reach", async ({ page }) => {
   await page.goto("/#digits=1111&ops=asmd&parens=on&mode=puzzle");
   await expect(page.getByRole("checkbox", { name: "Hide the answer until I ask" })).toBeChecked();

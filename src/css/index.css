@@ -75,6 +75,19 @@ h1 > span { color: var(--muted); }
 .hide-answer:hover input { border-color: var(--white); }
 .hide-answer input:checked { background: var(--white); border-color: var(--white); }
 .hide-answer input:checked::after { content: ""; width: 9px; height: 5px; border: solid #111; border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); }
+.attempt { margin-bottom: 22px; font-size: 12px; }
+.attempt label { color: var(--muted); }
+.attempt-line { display: flex; margin: 10px 0; }
+.attempt-input { flex: 1; min-width: 0; height: 48px; padding: 0 12px; border: 1px solid #666; border-right: 0; border-radius: 2px 0 0 2px; background: var(--background); color: var(--white); font-family: monospace; font-size: 18px; }
+.check-button { padding: 0 18px; border: 1px solid var(--white); border-radius: 0 2px 2px 0; background: var(--white); color: #111; font-size: 14px; font-weight: 600; }
+.check-button:hover { background: #ccc; }
+.keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.key { min-height: 44px; padding: 0; border: 1px solid #666; border-radius: 2px; background: #272727; color: var(--white); font-size: 20px; touch-action: manipulation; }
+.key:hover:enabled { border-color: var(--white); }
+.key:disabled { border-color: var(--line); background: transparent; color: #666; cursor: default; }
+.digit-key { background: var(--white); color: #111; font-weight: 600; }
+.delete-key { grid-column: span 2; font-size: 13px; }
+.attempt-message { min-height: 1.6em; margin-bottom: 10px; font-size: 13px; line-height: 1.6; }
 .puzzle-actions { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 18px; }
 .puzzle-actions[hidden] { display: none; }
 .all-solutions { margin-bottom: 18px; font-size: 12px; }

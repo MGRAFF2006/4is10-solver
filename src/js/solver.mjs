@@ -1,7 +1,7 @@
-const symbols = { "+": "+", "-": "−", "*": "×", "/": "÷" };
+export const symbols = { "+": "+", "-": "−", "*": "×", "/": "÷" };
 
 // Four single digits keep these integer fractions within Number's safe range.
-function combine(left, right, operator) {
+export function combine(left, right, operator) {
   const { n: a, d: b } = left;
   const { n: c, d: d } = right;
   if (operator === "/" && c === 0) return null;
