@@ -63,4 +63,11 @@ test("accepts the closest result only when ten is out of reach", () => {
   assert.deepEqual(check("1+1+1+1", ones), { correct: true, exact: false, value: 4, expression: "1 + 1 + 1 + 1",
     message: "Well done! Ten isn’t reachable, and 4 is as close as it gets." });
   assert.equal(check("1+1+1*1", ones).message, "That makes 3, not 10.");
+  assert.equal(check("1+1+1+1 = 4", ones).correct, true);
+  assert.equal(check("1+1+1+1 = 10", ones).message, "That makes 4, not 10.");
+});
+
+test("checks a result the visitor wrote", () => {
+  assert.equal(check("8/(1-1/5)=9").message, "That makes 10, not 9.");
+  assert.equal(check("8/5+1+1=3,6").message, "That makes 3.6, not 10.");
 });

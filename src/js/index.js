@@ -177,8 +177,17 @@ function clearSolutions() {
 }
 
 function showAttemptMessage(message, wrong = false) {
+  attemptMessage.style.minHeight = "";
   attemptMessage.textContent = message;
   attemptInput.setAttribute("aria-invalid", String(wrong));
+}
+
+// An edited solution is no longer the one the message is about. Keep the space it took:
+// if the keys moved up, a second tap on "Delete" could land on "Reveal the answer".
+function clearAttemptMessage() {
+  const height = attemptMessage.offsetHeight;
+  showAttemptMessage("");
+  attemptMessage.style.minHeight = `${height}px`;
 }
 
 // A new puzzle or new settings: hide the answer again if the visitor asked for that.
@@ -287,11 +296,11 @@ document.querySelector("#attempt-form").addEventListener("submit", event => {
   announcement.textContent = "";
   clearTimeout(settleTimer);
   settleTimer = setTimeout(() => {
-    announcement.textContent = spoken(check.message);
+    announcement.textContent = spoken(attemptMessage.textContent);
     saveHash();
   }, 100);
 });
-attemptInput.addEventListener("input", () => showAttemptMessage(""));
+attemptInput.addEventListener("input", clearAttemptMessage);
 // The keys save phones from switching between keyboard layouts. They leave the focus alone,
 // so tapping one does not open the phone's keyboard.
 document.querySelector("#keys").addEventListener("click", event => {
@@ -300,7 +309,7 @@ document.querySelector("#keys").addEventListener("click", event => {
   const { selectionStart: start, selectionEnd: end } = attemptInput;
   if (key.id !== "delete-key") attemptInput.setRangeText(key.textContent, start, end, "end");
   else attemptInput.setRangeText("", start === end ? Math.max(0, start - 1) : start, end, "end");
-  showAttemptMessage("");
+  clearAttemptMessage();
 });
 form.querySelectorAll('input[type="checkbox"]').forEach(input => {
   input.addEventListener("change", changed);

@@ -55,7 +55,8 @@ function evaluate(tokens) {
 export function checkAnswer(text, digits, operators, parentheses) {
   const wrong = message => ({ correct: false, message });
   // "= 10" at the end is a natural way to finish.
-  const tokens = [...text.replace(/=\s*10\s*$/, "").replace(/\s+/g, "")].map(character => typed[character] ?? character);
+  const claim = /=\s*(\d+(?:[.,]\d+)?)\s*$/.exec(text);
+  const tokens = [...text.slice(0, claim?.index).replace(/\s+/g, "")].map(character => typed[character] ?? character);
   if (!tokens.length) return wrong("Enter your solution first.");
   const unknown = tokens.find(token => !/[0-9()+*/-]/.test(token));
   if (unknown) return wrong(`“${unknown}” doesn’t belong here. Use digits, + − × ÷ and parentheses.`);
@@ -80,6 +81,10 @@ export function checkAnswer(text, digits, operators, parentheses) {
   const result = evaluate(tokens);
   if (!result) return wrong("That divides by zero.");
   const value = result.n / result.d;
+  // A written result may be rounded, such as 9.33.
+  if (claim && Math.abs(Number(claim[1].replace(",", ".")) - value) >= 0.01) {
+    return wrong(`That makes ${formatter.format(value)}, not ${claim[1]}.`);
+  }
   const exact = result.n === 10 * result.d;
   const best = exact ? null : solve(digits, operators, parentheses);
   // Equal distances on both sides of ten can differ in the last decimals.

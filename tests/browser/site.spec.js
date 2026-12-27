@@ -320,6 +320,45 @@ test("a solution can be entered with the keys alone", async ({ page }) => {
   for (const name of ["Times", "Open bracket", "Close bracket"]) await expect(keys.getByRole("button", { name })).toBeDisabled();
 });
 
+test("correcting a solution or asking for a hint never puts Reveal under the finger", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/#digits=1158&ops=asmd&parens=on&mode=puzzle");
+  const status = page.locator("#result-status");
+  await page.getByLabel("Your solution").fill("8+8+5+5");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(page.locator("#attempt-message")).toContainText("Missing");
+  // Tap twice at the same place, near the lower edge of Delete.
+  const key = page.locator("#delete-key");
+  await key.scrollIntoViewIfNeeded();
+  const box = await key.boundingBox();
+  for (let tap = 0; tap < 2; tap++) await page.mouse.click(box.x + 10, box.y + box.height - 4);
+  await expect(page.getByLabel("Your solution")).toHaveValue("8+8+");
+  await expect(page.locator("#attempt-message")).toHaveText("");
+  await expect(status).toHaveText("Your turn");
+
+  const hint = page.getByRole("button", { name: "Show a hint" });
+  await hint.scrollIntoViewIfNeeded();
+  const target = await hint.boundingBox();
+  for (let tap = 0; tap < 2; tap++) await page.mouse.click(target.x + 10, target.y + target.height / 2);
+  await expect(status).toHaveText("Hint");
+});
+
+test("an edited solution is not announced as wrong any more", async ({ page }) => {
+  await page.clock.install({ time: new Date("2026-01-01T08:00:00") });
+  await page.goto("/#digits=1158&ops=asmd&parens=on&mode=puzzle");
+  await page.clock.pauseAt(new Date("2026-01-01T09:00:00"));
+  const field = page.getByLabel("Your solution");
+  await field.fill("8+5-1-1");
+  await field.press("Enter");
+  await field.press("Backspace");
+  await page.clock.runFor(1000);
+  await expect(page.getByRole("status")).toHaveText("");
+  await field.press("1");
+  await field.press("Enter");
+  await page.clock.runFor(1000);
+  await expect(page.getByRole("status")).toHaveText("That makes 11, not 10.");
+});
+
 test("the closest result counts as solved when ten is out of reach", async ({ page }) => {
   await page.goto("/#digits=1111&ops=asmd&parens=on&mode=puzzle");
   await page.getByLabel("Your solution").fill("1+1+1+1");
