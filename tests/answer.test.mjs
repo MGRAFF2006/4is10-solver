@@ -69,5 +69,11 @@ test("accepts the closest result only when ten is out of reach", () => {
 
 test("checks a result the visitor wrote", () => {
   assert.equal(check("8/(1-1/5)=9").message, "That makes 10, not 9.");
+  assert.equal(check("8/(1-1/5)=10,01").message, "That makes 10, not 10,01.");
+  assert.equal(check("9-9-9-9 = -18", [9, 9, 9, 9], ["-"], false).correct, true);
+  // The closest these can get is 9 + 2/3; the result may be cut off or rounded.
+  const closest = text => check(text, [1, 2, 3, 9], ["+", "*", "/"], false);
+  for (const text of ["2/3+9*1 = 9.66", "2/3+9*1 = 9,67"]) assert.equal(closest(text).correct, true, text);
+  assert.equal(closest("2/3+9*1 = 9.5").correct, false);
   assert.equal(check("8/5+1+1=3,6").message, "That makes 3.6, not 10.");
 });

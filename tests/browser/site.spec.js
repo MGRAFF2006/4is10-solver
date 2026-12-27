@@ -234,7 +234,7 @@ test("puzzle mode hides the answer until a hint or reveal is asked for", async (
   await expect(status).toHaveText("Hint");
   await expect(expression).toHaveText("Start with 5 + 5.");
   await expect(page.getByRole("button", { name: "Show a hint" })).toBeHidden();
-  await expect(page.getByRole("button", { name: "Reveal the answer" })).toBeFocused();
+  await expect(expression).toBeFocused();
   await expect(page.getByRole("status")).toHaveText("Hint: Start with 5 plus 5.");
 
   await page.getByRole("button", { name: "Reveal the answer" }).click();
@@ -275,6 +275,7 @@ test("visitors can enter, correct and solve a puzzle themselves", async ({ page 
   await expect(page.getByRole("status")).toHaveText("That makes 11, not 10.");
   await field.press("Backspace");
   await expect(message).toHaveText("");
+  await expect(page.getByRole("status")).toHaveText("");
 
   // As typed on a German keyboard, with a colon for division.
   await field.fill("8:(1-1:5)");
@@ -340,6 +341,13 @@ test("correcting a solution or asking for a hint never puts Reveal under the fin
   await hint.scrollIntoViewIfNeeded();
   const target = await hint.boundingBox();
   for (let tap = 0; tap < 2; tap++) await page.mouse.click(target.x + 10, target.y + target.height / 2);
+  await expect(status).toHaveText("Hint");
+
+  // Holding Enter repeats the key press.
+  await page.getByRole("button", { name: "Shuffle" }).click();
+  await hint.focus();
+  for (let press = 0; press < 3; press++) await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
   await expect(status).toHaveText("Hint");
 });
 

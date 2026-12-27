@@ -186,6 +186,7 @@ function showAttemptMessage(message, wrong = false) {
 // if the keys moved up, a second tap on "Delete" could land on "Reveal the answer".
 function clearAttemptMessage() {
   const height = attemptMessage.offsetHeight;
+  if (announcement.textContent === spoken(attemptMessage.textContent)) announcement.textContent = "";
   showAttemptMessage("");
   attemptMessage.style.minHeight = `${height}px`;
 }
@@ -278,8 +279,9 @@ form.addEventListener("submit", event => {
 hintButton.addEventListener("click", () => {
   hinted = true;
   update();
-  // The hint button disappears; keep keyboard focus on the next action.
-  revealButton.focus();
+  // The hint button disappears; move on to the hint. Not to Reveal, which a held Enter key
+  // would then press as well.
+  expression.focus();
 });
 revealButton.addEventListener("click", () => {
   revealed = !revealed;
