@@ -67,6 +67,23 @@ test("accepts the closest result only when ten is out of reach", () => {
   assert.equal(check("1+1+1+1 = 10", ones).message, "That makes 4, not 10.");
 });
 
+test("a written decimal must be a truncation or a rounding at the given precision", () => {
+  // With the zero and both nines used, 9 + 3/9 is the closest possible result.
+  const thirds = claim => check("0 + 3 ÷ 9 + 9 = " + claim, [0, 3, 9, 9]);
+  assert.equal(thirds("9.3").correct, true);
+  assert.equal(thirds("9.4").correct, false);
+  assert.equal(thirds("9,34").correct, false);
+  assert.equal(thirds("9").correct, false);
+  // Keep all the written digits even when the last one is below Number precision.
+  assert.equal(thirds("9.33333333333333333").correct, true);
+  assert.equal(thirds("9.33333333333333334").correct, false);
+  // 9.875 can be cut off or rounded up. A plain integer still has to be exact.
+  const eighths = claim => check("0 + 7 ÷ 8 + 9 = " + claim, [0, 7, 8, 9], ["+", "/"]);
+  assert.equal(eighths("9.87").correct, true);
+  assert.equal(eighths("9.88").correct, true);
+  assert.equal(eighths("10").correct, false);
+});
+
 test("checks a result the visitor wrote", () => {
   assert.equal(check("8/(1-1/5)=9").message, "That makes 10, not 9.");
   assert.equal(check("8/(1-1/5)=10,01").message, "That makes 10, not 10,01.");

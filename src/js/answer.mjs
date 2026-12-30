@@ -49,6 +49,18 @@ function evaluate(tokens) {
   return chain("+-", product);
 }
 
+// Work in units of the last written decimal place. For 9 + 1/3 both
+// truncating and rounding give 9.3, even though 9.4 is less than 0.1 away.
+function matchesClaim(claim, result) {
+  const places = claim[2]?.length ?? 0;
+  const written = BigInt(claim[1].replace(/[−–]/, "-").replace(/[\s.,]/g, ""));
+  const n = BigInt(result.n) * 10n ** BigInt(places);
+  const d = BigInt(result.d);
+  if (!places) return written * d === n; // An integer claim must be exact.
+  const error = 2n * (written * d - n);
+  return written === n / d || (error >= -d && error <= d);
+}
+
 /** Check a visitor's own solution. `message` says what is wrong, or that it is right.
  * A correct one also has the tidied `expression` and its `value`. If ten is out of
  * reach, getting as close as possible is correct, and `exact` is false. */
@@ -82,9 +94,7 @@ export function checkAnswer(text, digits, operators, parentheses) {
   if (!result) return wrong("That divides by zero.");
   const value = result.n / result.d;
   // A written result may be cut off or rounded after its last decimal, such as 9.33.
-  const claimed = claim && Number(claim[1].replace(/[−–]/, "-").replace(/\s/g, "").replace(",", "."));
-  const tolerance = claim?.[2] ? 0.99 * 10 ** -claim[2].length : 0;
-  if (claim && Math.abs(claimed - value) > tolerance) {
+  if (claim && !matchesClaim(claim, result)) {
     return wrong(`That makes ${formatter.format(value)}, not ${claim[1]}.`);
   }
   const exact = result.n === 10 * result.d;
